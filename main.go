@@ -5,6 +5,7 @@ import (
 	"os"
 	"p2p-sync/internal/index"
 	"p2p-sync/internal/watch"
+	"sort"
 )
 
 func main() {
@@ -16,13 +17,31 @@ func main() {
 		fmt.Println("  p2p-sync serve -id A -dir lab/A -port 9001")
 		os.Exit(1)
 	}
-	cmd, folder := os.Args[1], os.Args[2]
+	cmd, folderPath := os.Args[1], os.Args[2]
 
 	switch cmd {
 	case "scan":
-		index.Scan(folder)
+		files, err := index.Scan(folderPath)
+		if err != nil {
+			fmt.Println("scan failed:", err)
+			os.Exit(1)
+		}
+		// 1. collect the paths
+		paths := make([]string, 0, len(files))
+		for path := range files {
+			paths = append(paths, path)
+		}
+		// 2. sort them by path
+		sort.Strings(paths)
+		// 3. print each file, in order
+		for _, path := range paths {
+			entry := files[path]
+			fmt.Println(path, entry.Size, entry.ModTime)
+			fmt.Println(entry.Hash)
+		}
+
 	case "watch":
-		watch.Watch(folder)
+		watch.Watch(folderPath)
 	case "serve":
 		Serve(os.Args[2:])
 	default:
