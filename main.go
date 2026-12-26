@@ -39,17 +39,16 @@ func main() {
 			fmt.Println(path, entry.Size, entry.ModTime)
 			fmt.Println(entry.Hash)
 		}
-		fmt.Println("==========Saving==========")
-		fmt.Println("save error:", index.Save(folderPath, files))
-		loaded, err := index.Load(folderPath)
-		fmt.Println("==========Loaded==========")
-		fmt.Println("loaded", len(loaded), "files, error:", err)
-		fmt.Println(loaded)
 
 	case "watch":
-		watch.Watch(folderPath)
+		err := watch.Watch(folderPath)
+		if err != nil {
+			fmt.Println("watch failed:", err)
+			os.Exit(1)
+		}
 	case "serve":
 		Serve(os.Args[2:])
+		os.Exit(1)
 	default:
 		fmt.Println("unknown command : ( ... :", cmd)
 		os.Exit(1)

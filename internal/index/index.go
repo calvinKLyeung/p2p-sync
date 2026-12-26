@@ -17,7 +17,7 @@ func Diff(oldMap, newMap map[string]Entry) ([]string, []string, []string) {
         }
     }
 
-    for rel, _ := range oldMap {
+    for rel := range oldMap {
         if _, ok := newMap[rel]; !ok {
             deleted = append(deleted, rel)
         }
