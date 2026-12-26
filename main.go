@@ -39,6 +39,12 @@ func main() {
 			fmt.Println(path, entry.Size, entry.ModTime)
 			fmt.Println(entry.Hash)
 		}
+		fmt.Println("==========Saving==========")
+		fmt.Println("save error:", index.Save(folderPath, files))
+		loaded, err := index.Load(folderPath)
+		fmt.Println("==========Loaded==========")
+		fmt.Println("loaded", len(loaded), "files, error:", err)
+		fmt.Println(loaded)
 
 	case "watch":
 		watch.Watch(folderPath)
