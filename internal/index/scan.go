@@ -16,6 +16,36 @@ type Entry struct {
     Hash    string
 }
 
+
+func ScanFile(path string) (Entry, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return Entry{}, err
+	}
+
+	file, err := os.Open(path)
+        if err != nil {
+            return Entry{}, err
+        }
+	defer file.Close()
+
+	hasher := sha256.New()
+	_, err = io.Copy(hasher, file)
+	if err != nil {
+		return Entry{}, err
+	}
+	
+	hash := hasher.Sum(nil) // read the hashed bytes
+
+	entry := Entry{
+		Size:    info.Size(),
+		ModTime: info.ModTime(),
+		Hash:    fmt.Sprintf("%x", hash), // convert to readable hex
+	}
+
+	return entry, nil
+}
+
 func Scan(folderPath string) (map[string]Entry, error) {
     // fmt.Println("Scanning folder:", folderPath)
 
@@ -40,34 +70,15 @@ func Scan(folderPath string) (map[string]Entry, error) {
             return nil // skip
         }
 
-        // read file info
-        info, err := d.Info()
-        if err != nil {
-            return err
-        }
-
-        // open the file to hash it
-        file, err := os.Open(path)
-        if err != nil {
-            return err
-        }
-        defer file.Close()
-
-        hasher := sha256.New()
-        _, err = io.Copy(hasher, file)
-        if err != nil {
-            return err
-        }
-        hash := hasher.Sum(nil) // read the hashed bytes
+		entry, err := ScanFile(path)
+		if err != nil {
+			return err
+		}
 
         // fmt.Println(" ", rel, info.Size(), info.ModTime())
-        // fmt.Printf(" %x\n", hash)
 
-        scanned[rel] = Entry{
-            Size:    info.Size(),
-            ModTime: info.ModTime(),
-            Hash:    fmt.Sprintf("%x", hash), // convert to readable hex
-        }
+        scanned[rel] = entry
+
         return nil
     }
 
