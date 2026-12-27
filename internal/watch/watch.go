@@ -3,9 +3,45 @@ package watch
 import (
 	"errors"
 	"fmt"
+	"io/fs"
+	"log"
 	"os"
 	"p2p-sync/internal/index"
+	"path/filepath"
+
+	"github.com/fsnotify/fsnotify"
 )
+
+func addFolders(watcher *fsnotify.Watcher, root string) error {
+	// for everything inside folderPath:
+	// not a folder?     -> do nothing
+	// ignored folder?   -> skip it and everything inside (return filepath.SkipDir)
+	// otherwise         -> watcher.Add(path)
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() {
+			return nil
+		}
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+
+		if index.Ignore(rel) {
+			return filepath.SkipDir
+		}
+		// d.IsDir() && !index.Ignore(root)
+		return watcher.Add(path)
+
+	})
+
+	if err != nil {
+		return err
+	}
+	return nil
+}
 
 func Watch(folderPath string) error {
 
@@ -52,6 +88,49 @@ func Watch(folderPath string) error {
 			return err
 		}
 	}
-	return nil
+
+	// fsnotify looping watcher
+	watcher, err := fsnotify.NewWatcher()
+	if err != nil {
+		return err
+	}
+	defer watcher.Close()
+
+	// add path and subdirs to watcher
+	err = addFolders(watcher, folderPath)
+	if err != nil {
+		return err
+	}
+	fmt.Println("------- watching", folderPath, " -------")
+	// start listening loop
+	for {
+		select {
+		case event, ok := <-watcher.Events:
+			if !ok {
+				return nil
+			}
+			// skip ignored files
+			rel, err := filepath.Rel(folderPath, event.Name)
+			if err != nil || index.Ignore(rel) {
+				continue
+			}
+
+			// if it is a new folder? watch it too
+			if event.Has(fsnotify.Create) {
+				info, err := os.Stat(event.Name)
+				if err == nil && info.IsDir() {
+					err = addFolders(watcher, event.Name)
+					if err != nil {
+						fmt.Println("watch error:", err)
+					}
+				}
+			}
+
+			log.Println("event: ", event)
+
+		case err := <-watcher.Errors:
+			fmt.Println("watch error:", err)
+		}
+	}
 
 }
